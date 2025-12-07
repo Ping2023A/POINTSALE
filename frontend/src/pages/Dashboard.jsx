@@ -1,5 +1,4 @@
-import React, { useState, useEffect } from "react";
-import axios from "axios";
+import React, { useState, useEffect, useMemo } from "react";
 import API from "../api";
 import logo from "../assets/salespoint-logo.png";
 import "../pages-css/dashboard.css";
@@ -28,23 +27,82 @@ ChartJS.register(
   Title
 );
 
-const DashboardChart = ({ weeklySales }) => {
-  if (!weeklySales || weeklySales.length === 0)
-    return <div style={{ textAlign: "center" }}>Loading chart...</div>;
+const DashboardChart = ({ weeklySales, recentOrders }) => {
+  // Show current week (Monday -> Sunday) aligned to system date.
+  // Auto-updates when `recentOrders` changes and when the system date rolls over.
+  const [now, setNow] = useState(new Date());
 
-  const labels = weeklySales.map((s) => s._id);
-  const data = weeklySales.map((s) => s.total);
+  useEffect(() => {
+    // Update every minute so the component detects midnight rollover.
+    const iv = setInterval(() => setNow(new Date()), 60 * 1000);
+    return () => clearInterval(iv);
+  }, []);
+
+  const getMonday = (d) => {
+    const date = new Date(d);
+    const day = date.getDay();
+    // JS: 0=Sunday, 1=Monday...
+    const diff = (day === 0) ? -6 : 1 - day; // go back to Monday
+    const monday = new Date(date);
+    monday.setDate(date.getDate() + diff);
+    monday.setHours(0, 0, 0, 0);
+    return monday;
+  };
+
+  const aggregated = useMemo(() => {
+    const orders = Array.isArray(recentOrders) ? recentOrders : [];
+    const monday = getMonday(now);
+    // build Monday..Sunday
+    const days = [];
+    for (let i = 0; i < 7; i++) {
+      const d = new Date(monday);
+      d.setDate(monday.getDate() + i);
+      days.push(d);
+    }
+
+    const map = {};
+    days.forEach((d) => {
+      const key = d.toISOString().split('T')[0];
+      map[key] = 0;
+    });
+
+    for (const o of orders) {
+      const dateStr = o.createdAt ? new Date(o.createdAt).toISOString().split('T')[0] : (o.date || null);
+      if (!dateStr) continue;
+      if (map[dateStr] === undefined) continue; // outside current week
+      const amt = Number(o.totalAmount ?? o.amount ?? o.total ?? 0) || 0;
+      map[dateStr] = (map[dateStr] || 0) + amt;
+    }
+
+    const pts = days.map((d) => {
+      const key = d.toISOString().split('T')[0];
+      return {
+        // label: 'Monday' or 'Mon, Dec 8' — use short day + date for clarity
+        label: d.toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' }),
+        value: map[key] || 0,
+      };
+    });
+
+    return pts;
+  }, [recentOrders, now]);
+
+  if (!aggregated || aggregated.length === 0) return <div style={{ textAlign: 'center' }}>Loading chart...</div>;
+
+  const labels = aggregated.map((p) => p.label);
+  const data = aggregated.map((p) => p.value);
 
   const chartData = {
     labels,
     datasets: [
       {
-        label: "Weekly Sales",
+        label: 'Sales',
         data,
-        borderColor: "#1abc9c",
-        backgroundColor: "rgba(26,188,156,0.25)",
-        tension: 0.4,
+        borderColor: '#1abc9c',
+        backgroundColor: 'rgba(26,188,156,0.12)',
+        tension: 0.2,
         fill: true,
+        pointRadius: 4,
+        pointBackgroundColor: '#1abc9c',
       },
     ],
   };
@@ -52,10 +110,20 @@ const DashboardChart = ({ weeklySales }) => {
   const options = {
     responsive: true,
     plugins: {
-      legend: { position: "top" },
-      title: { display: true, text: "Weekly Sales Chart" },
+      legend: { display: false },
+      title: { display: true, text: 'Sales Overview' },
     },
     maintainAspectRatio: false,
+    scales: {
+      x: {
+        title: { display: true, text: 'Day (Monday → Sunday)' },
+        ticks: { maxRotation: 0, autoSkip: false },
+      },
+      y: {
+        title: { display: true, text: 'Total Sales (₱)' },
+        beginAtZero: true,
+      },
+    },
   };
 
   return <Line data={chartData} options={options} />;
@@ -68,16 +136,31 @@ const Dashboard = () => {
   const [popularProducts, setPopularProducts] = useState([]);
 
   useEffect(() => {
-    axios
-      .get("http://localhost:5000/api/dashboard") // ✅ no storeId, global data
-    API.get('/dashboard')
-      .then((res) => {
+    let mounted = true;
+
+    const fetchDashboard = async () => {
+      try {
+        const res = await API.get('/dashboard');
+        if (!mounted) return;
         setWeeklySales(res.data.weeklySales || []);
         setSummary(res.data.summary || {});
         setRecentOrders(res.data.recentOrders || []);
         setPopularProducts(res.data.popularProducts || []);
-      })
-      .catch((err) => console.error("Dashboard fetch error:", err));
+      } catch (err) {
+        console.error('Dashboard fetch error:', err);
+      }
+    };
+
+    fetchDashboard();
+    const iv = setInterval(fetchDashboard, 5000);
+
+    const onLocalOrder = (e) => {
+      // when local order is created, refresh to keep everything consistent
+      fetchDashboard();
+    };
+    window.addEventListener('order:created', onLocalOrder);
+
+    return () => { mounted = false; clearInterval(iv); window.removeEventListener('order:created', onLocalOrder); };
   }, []);
 
   return (
@@ -112,7 +195,7 @@ const Dashboard = () => {
           <div className="record-details">
             <div className="record-amount">₱{summary.totalSales || 0}</div>
             <div className="chart-container">
-              <DashboardChart weeklySales={weeklySales} />
+              <DashboardChart weeklySales={weeklySales} recentOrders={recentOrders} />
             </div>
           </div>
         </section>

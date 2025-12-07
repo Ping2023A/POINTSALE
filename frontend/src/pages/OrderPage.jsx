@@ -221,6 +221,16 @@ export default function OrderPage() {
 
       clearCart();
       showToast('success', `Order placed (${orderId})`);
+      // Dispatch a window event so dashboard (and other listeners) can update immediately
+      try {
+        const qty = cart.reduce((s, i) => s + i.qty, 0);
+        const itemName = cart.length === 1 ? cart[0].name : `${cart.length} items`;
+        const createdAt = new Date().toISOString();
+        const evt = new CustomEvent('order:created', { detail: { _id: orderId, itemName, quantity: qty, totalAmount: finalTotal, paymentMethod, createdAt, customerId: null } });
+        window.dispatchEvent(evt);
+      } catch (e) {
+        // non-fatal
+      }
     } catch (err) {
       console.error('Failed to place order', err);
       showToast('error', 'Failed to place order. Please try again.');

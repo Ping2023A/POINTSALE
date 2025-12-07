@@ -47,8 +47,7 @@ app.get("/", (req, res) => res.send("POS API Running"));
 
 // ✅ MongoDB connection
 const MONGO_URI =
-  process.env.MONGO_URI ||
-  "mongodb+srv://sdecastro_db_user:seantest123@please.cospmds.mongodb.net/?appName=please";
+  process.env.MONGO_URI;
 
 // Recent mongoose/mongodb drivers ignore these legacy options (they're no-ops)
 // and will warn if provided. Connect without them.

@@ -139,11 +139,15 @@ export default function ShiftSchedule() {
         // Merge into existing shifts state (preserve local-only entries)
         setShifts(prev => mergeShiftMaps(prev, map));
 
-        // Auto-fill missing future trimester/month shifts based on rotation and existing pivots
+        // Auto-fill missing shifts is expensive and can create very large payloads
+        // (e.g. filling entire trimesters/years). Limit auto-fill to a small safe
+        // window (next 30 days) to avoid huge bulk saves that can cause OOM.
         try {
           const filled = JSON.parse(JSON.stringify(map));
-          const currentYear = new Date().getFullYear();
-          const yearsToEnsure = [currentYear, currentYear + 1];
+          const now = new Date(weekDates[0]);
+          const windowStart = new Date(now);
+          const windowEnd = new Date(now);
+          windowEnd.setDate(windowEnd.getDate() + 30); // only auto-fill next 30 days
           let madeChanges = false;
 
           const getDatesBetween = (start, end) => {
@@ -174,15 +178,22 @@ export default function ShiftSchedule() {
             const pivotShiftType = pivotShifts[0].type;
             const pivotDate = new Date(pivotDateStr + 'T00:00:00');
 
-            // Ensure trimesters for current and next year are populated
-            for (const yr of yearsToEnsure) {
+            // Only consider trimesters that intersect our small auto-fill window
+            const yrsToCheck = [pivotDate.getFullYear(), pivotDate.getFullYear() + 1];
+            for (const yr of yrsToCheck) {
               const yrsTris = buildTrimestersForYear(yr);
               for (const tri of yrsTris) {
-                const triDates = getDatesBetween(tri.start, tri.end);
+                // compute intersection between tri and our window
+                const triStart = tri.start;
+                const triEnd = tri.end;
+                const start = triStart > windowStart ? triStart : windowStart;
+                const end = triEnd < windowEnd ? triEnd : windowEnd;
+                if (end < start) continue;
+                const triDates = getDatesBetween(start, end);
                 for (const d of triDates) {
                   const dStr = d.toISOString().split('T')[0];
                   if (empMap[dStr] && empMap[dStr].length) continue; // already assigned
-                    const assigned = computeAssignedShiftByTrimester(pivotShiftType, pivotDate, d);
+                  const assigned = computeAssignedShiftByTrimester(pivotShiftType, pivotDate, d);
                   if (!filled[empId]) filled[empId] = {};
                   filled[empId][dStr] = [{ type: assigned, time: defaultShiftTimes[assigned] || { start: '', end: '' }, status: 'assigned' }];
                   madeChanges = true;
@@ -192,9 +203,10 @@ export default function ShiftSchedule() {
           }
 
           if (madeChanges) {
-            // Merge filled into state and persist to server
-            const merged = mergeShiftMaps(shifts, filled);
+            // Merge filled into server-provided map and persist a safe payload
+            const merged = mergeShiftMaps(map, filled);
             const normalizedMerged = normalizeShiftsMap(merged);
+            // Update local state (merge into current state safely)
             setShifts(prev => normalizeShiftsMap(mergeShiftMaps(prev, filled)));
             await saveShiftsToServer({ silent: true }, normalizedMerged);
           }
@@ -659,9 +671,9 @@ export default function ShiftSchedule() {
   const [calendarYear, setCalendarYear] = useState(currentWeekStart.getFullYear());
   // calendarViewMode removed — single month view only
   const [calendarSelectedDate, setCalendarSelectedDate] = useState(null);
-  const calendarModalRef = React.useRef(null);
+  const calendarModalRef = useRef(null);
 
-  React.useEffect(() => {
+  useEffect(() => {
     if (calendarView && calendarModalRef.current) {
       try { calendarModalRef.current.focus(); } catch (e) { /* ignore focus errors */ }
     }
