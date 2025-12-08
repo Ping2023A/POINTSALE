@@ -39,8 +39,9 @@ function Auth() {
           return;
         }
 
-        // ✅ Save email for MyStores
+        // ✅ Save email and display name for MyStores / header
         localStorage.setItem("userEmail", userCredential.user.email);
+        try { localStorage.setItem('userName', userCredential.user.displayName || userCredential.user.email); } catch (e) { /* ignore */ }
 
         // ✅ Redirect to MyStores
         navigate("/mystores");
@@ -69,8 +70,9 @@ function Auth() {
       const result = await signInWithPopup(auth, provider);
       console.log("Google login:", result.user);
 
-      // ✅ Save email for MyStores
+      // ✅ Save email and display name for MyStores
       localStorage.setItem("userEmail", result.user.email);
+      try { localStorage.setItem('userName', result.user.displayName || result.user.email); } catch (e) { }
 
       // ✅ Redirect after Google login
       navigate("/mystores");

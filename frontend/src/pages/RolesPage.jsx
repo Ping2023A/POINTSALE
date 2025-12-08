@@ -174,10 +174,6 @@ const Roles = () => {
             />
           </div>
           <div className="top-icons">
-            <div className="user-info">
-              <span className="user-name">John Doe</span>
-              <span className="user-role">Owner</span>
-            </div>
             <button onClick={() => setShowAddModal(true)} className="add-btn">
               + Add User
             </button>

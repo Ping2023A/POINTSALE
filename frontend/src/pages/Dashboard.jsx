@@ -135,6 +135,27 @@ const Dashboard = () => {
   const [recentOrders, setRecentOrders] = useState([]);
   const [popularProducts, setPopularProducts] = useState([]);
 
+  // derive today's top product from recentOrders
+  const topProductToday = useMemo(() => {
+    try {
+      const orders = Array.isArray(recentOrders) ? recentOrders : [];
+      const todayKey = new Date().toISOString().split('T')[0];
+      const counts = {};
+      for (const o of orders) {
+        const dateStr = o.createdAt ? new Date(o.createdAt).toISOString().split('T')[0] : (o.date || null);
+        if (dateStr !== todayKey) continue;
+        const name = o.itemName || (o.items && o.items[0] && o.items[0].name) || 'Unknown';
+        const qtyFromItems = (o.items && o.items.reduce((s, it) => s + (it.quantity || 0), 0)) || 0;
+        const qty = Number((o.quantity ?? qtyFromItems) || 0);
+        counts[name] = (counts[name] || 0) + qty;
+      }
+      const entries = Object.entries(counts);
+      if (entries.length === 0) return null;
+      entries.sort((a, b) => b[1] - a[1]);
+      return { name: entries[0][0], sold: entries[0][1] };
+    } catch (e) { return null; }
+  }, [recentOrders]);
+
   useEffect(() => {
     let mounted = true;
 
@@ -163,6 +184,14 @@ const Dashboard = () => {
     return () => { mounted = false; clearInterval(iv); window.removeEventListener('order:created', onLocalOrder); };
   }, []);
 
+  // Header info: user name and role (per-store)
+  const currentUserName = (() => {
+    try { return localStorage.getItem('currentUserName') || localStorage.getItem('userName') || 'User'; } catch (e) { return 'User'; }
+  })();
+  const currentUserRole = (() => {
+    try { return localStorage.getItem('currentUserRole') || 'Guest'; } catch (e) { return 'Guest'; }
+  })();
+
   return (
     <div className="dashboard">
       <main className="main-content">
@@ -173,8 +202,6 @@ const Dashboard = () => {
             <input type="text" placeholder="Search..." />
           </div>
           <div className="top-icons">
-            <span className="notification">🔔</span>
-            <span className="user">Hello, User</span>
           </div>
         </header>
 
@@ -183,7 +210,7 @@ const Dashboard = () => {
           <h3>Today's Sales</h3>
           <div className="summary-cards">
             <div className="card">Total Sales: ₱{summary.totalSales || 0}</div>
-            <div className="card">Total Customers: {summary.totalCustomers || 0}</div>
+            <div className="card">Top Product: {topProductToday ? `${topProductToday.name} (${topProductToday.sold} sold)` : '—'}</div>
             <div className="card">Total Orders: {summary.totalOrders || 0}</div>
             <div className="card">Average Sale: ₱{summary.avgSale?.toFixed(2) || 0}</div>
           </div>
@@ -200,19 +227,7 @@ const Dashboard = () => {
           </div>
         </section>
 
-        {/* Popular Products */}
-        <section className="popular-products">
-          <h3>Popular Products</h3>
-          <div className="product-list">
-            {popularProducts.map((p) => (
-              <div key={p._id} className="product-card">
-                <p>
-                  {p.name} - ₱{p.price} ({p.sold} sold)
-                </p>
-              </div>
-            ))}
-          </div>
-        </section>
+        {/* Popular Products section removed — replaced by Top Product card above */}
 
         {/* Recent Orders */}
         <section className="recent-orders">
