@@ -1,6 +1,7 @@
 import express from "express";
 import mongoose from "mongoose";
 import Store from "../models/Store.js";
+import { sendInvitationEmail } from "../utils/mail.js";
 
 const router = express.Router();
 
@@ -14,7 +15,15 @@ router.post("/", async (req, res) => {
       return res.status(400).json({ error: "Missing required fields: ownerEmail, name, or owner" });
     }
 
-    const store = new Store({ ownerEmail, name, owner, phone, address, currency, tax, logo });
+    // generate a short join code for inviting users (8 chars alphanumeric)
+    const makeCode = (len = 8) => {
+      const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+      let s = '';
+      for (let i = 0; i < len; i++) s += chars[Math.floor(Math.random() * chars.length)];
+      return s;
+    };
+
+    const store = new Store({ ownerEmail, name, owner, phone, address, currency, tax, logo, joinCode: makeCode() });
     await store.save();
 
     res.status(201).json(store);
@@ -117,3 +126,37 @@ router.delete("/:id", async (req, res) => {
 });
 
 export default router;
+
+// Resend invite endpoint: POST /api/stores/:id/resend-invite
+router.post('/:id/resend-invite', async (req, res) => {
+  const storeId = req.params.id;
+  const { email, inviterName } = req.body;
+
+  if (!email) return res.status(400).json({ error: 'Email is required' });
+
+  try {
+    const store = await Store.findById(storeId);
+    if (!store) return res.status(404).json({ error: 'Store not found' });
+
+    // ensure joinCode exists
+    if (!store.joinCode) {
+      // generate a short join code
+      const makeCode = (len = 8) => {
+        const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+        let s = '';
+        for (let i = 0; i < len; i++) s += chars[Math.floor(Math.random() * chars.length)];
+        return s;
+      };
+      store.joinCode = makeCode();
+      await store.save();
+    }
+
+    const sent = await sendInvitationEmail({ to: email, storeName: store.name, joinCode: store.joinCode, inviterName });
+    if (!sent) return res.status(500).json({ error: 'Failed to send invite (check server logs)' });
+
+    res.json({ message: 'Invitation sent' });
+  } catch (err) {
+    console.error('Resend invite error:', err);
+    res.status(400).json({ error: err.message });
+  }
+});

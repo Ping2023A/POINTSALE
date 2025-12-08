@@ -1,5 +1,5 @@
+import 'dotenv/config';
 import express from "express";
-import dotenv from "dotenv";
 import mongoose from "mongoose";
 import cors from "cors";
 
@@ -17,8 +17,6 @@ import storeRoutes from "./routes/store.routes.js";   // ✅ Added store routes
 import { attachStore } from "./middleware/store.middleware.js";
 
 import { initializeSettings } from "./controllers/settings.controller.js";
-
-dotenv.config();
 const app = express();
 
 // ✅ Middleware

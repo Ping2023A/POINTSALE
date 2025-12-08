@@ -16,7 +16,12 @@ export const getAll = async (req, res) => {
 };
 
 export const create = async (req, res) => {
-  const payload = { ...req.body, ...(req.storeId ? { storeId: req.storeId } : {}) };
+  // Require store context to avoid creating orphaned inventory items
+  if (!req.storeId) {
+    return res.status(400).json({ message: 'Store ID is required (provide x-store-id header or storeId in request)' });
+  }
+
+  const payload = { ...req.body, storeId: req.storeId };
   const item = await Inventory.create(payload);
 
   // Audit log

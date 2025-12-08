@@ -17,7 +17,7 @@ const AuditFilters = ({ availableActions = [], users = [], roles = [], onChange 
 
   useEffect(() => {
     onChange({ preset, start, end, selectedActions, userQuery, role });
-  }, [preset, start, end, selectedActions, userQuery, role]);
+  }, [preset, start, end, selectedActions, userQuery, role, onChange]);
 
   const toggleAction = (a) => {
     setSelectedActions(s => s.includes(a) ? s.filter(x => x !== a) : [...s, a]);

@@ -70,6 +70,22 @@ const Roles = () => {
     }
   };
 
+  // Resend invitation email for a user (uses current storeId)
+  const resendInvite = async (email) => {
+    try {
+      const storeId = localStorage.getItem('currentStoreId');
+      if (!storeId) throw new Error('No current store selected');
+      const { data } = await API.post(`/stores/${storeId}/resend-invite`, { email });
+      // show a small confirmation (reuse formError area)
+      setFormError('Invitation resent');
+      setTimeout(() => setFormError(''), 3000);
+    } catch (err) {
+      console.error('Resend invite failed:', err);
+      setFormError(err?.response?.data?.error || err.message || 'Failed to resend invite');
+      setTimeout(() => setFormError(''), 4000);
+    }
+  };
+
   // Edit user
   const handleEdit = (index) => {
     setEditingIndex(index);
@@ -197,6 +213,9 @@ const Roles = () => {
                     </button>
                     <button className="delete-btn" onClick={() => confirmDelete(index)}>
                       🗑️
+                    </button>
+                    <button className="resend-btn" onClick={() => resendInvite(user.email)} style={{ marginLeft: 8 }}>
+                      🔁 Resend Invite
                     </button>
                   </td>
                 </tr>

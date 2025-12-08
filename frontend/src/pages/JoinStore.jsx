@@ -4,6 +4,7 @@ import "../pages-css/joinstore.css";
 import logo from "../assets/salespoint-logo.png";
 import { auth } from "../firebase";
 import { onAuthStateChanged } from "firebase/auth";
+import API from "../api";
 
 function JoinStore() {
   const [formData, setFormData] = useState({
@@ -35,37 +36,31 @@ function JoinStore() {
         role: formData.role,
       };
 
-      const res = await fetch(`/api/stores/join`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
+      const { data: result } = await API.post(`/stores/join`, payload);
 
-      const result = await res.json();
+      // On success, persist user/store and redirect to store dashboard
+      setMessage(`✅ Successfully joined store: ${result.storeName}`);
 
-      if (res.ok) {
-        setMessage(`✅ Successfully joined store: ${result.storeName}`);
+      // Persist email globally so MyStores can fetch correctly
+      localStorage.setItem("userEmail", payload.email);
 
-        // Persist email globally so MyStores can fetch correctly
-        localStorage.setItem("userEmail", payload.email);
+      // Save current storeId for sidebar/dashboard navigation
+      if (result.storeId) {
+        localStorage.setItem("currentStoreId", result.storeId);
+        try {
+          localStorage.setItem("currentStore", JSON.stringify({ _id: result.storeId, name: result.storeName }));
+        } catch (e) { /* ignore */ }
+      }
 
-        // Save current storeId for sidebar/dashboard navigation
-        if (result.storeId) {
-          localStorage.setItem("currentStoreId", result.storeId);
-        }
+      // Reset form
+      setFormData({ storeCode: "", email: "", role: "Staff" });
 
-        // Reset form
-        setFormData({ storeCode: "", email: "", role: "Staff" });
-
-        // ✅ Redirect directly to the store dashboard
-        if (result.storeId) {
-          window.location.href = `/app/dashboard/${result.storeId}`;
-        } else {
-          // fallback if storeId not returned
-          window.location.href = "/mystores";
-        }
+      // ✅ Redirect directly to the store dashboard
+      if (result.storeId) {
+        window.location.href = `/app/dashboard/${result.storeId}`;
       } else {
-        setMessage(`❌ ${result.error || "Failed to join store."}`);
+        // fallback if storeId not returned
+        window.location.href = "/mystores";
       }
     } catch (err) {
       console.error("Error joining store:", err);

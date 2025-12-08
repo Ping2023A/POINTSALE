@@ -7,10 +7,14 @@ const API = axios.create({
 // Attach current store id from localStorage (if any) to every request
 API.interceptors.request.use((cfg) => {
   try {
+    // Prefer full `currentStore` object, fall back to `currentStoreId` string
     const raw = localStorage.getItem('currentStore');
     if (raw) {
       const store = JSON.parse(raw);
       if (store && store._id) cfg.headers['x-store-id'] = store._id;
+    } else {
+      const id = localStorage.getItem('currentStoreId');
+      if (id) cfg.headers['x-store-id'] = id;
     }
   } catch (e) {
     // ignore
