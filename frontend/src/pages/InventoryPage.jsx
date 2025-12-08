@@ -299,7 +299,12 @@ const Inventory = () => {
             <img src={logo} alt="Sales Point Logo" className="logo" />
           </div>
           <input type="text" placeholder="Search items..." value={searchTerm} onChange={e => setSearchTerm(e.target.value)} />
-          <div className="top-icons">John Doe Owner</div>
+          <div className="top-icons">
+            <div className="user-info">
+              <span className="user-name">{localStorage.getItem('currentUserName') || localStorage.getItem('userName') || 'User'}</span>
+              <span className="user-role">{localStorage.getItem('currentUserRole') || 'Guest'}</span>
+            </div>
+          </div>
         </header>
 
         {loading && (

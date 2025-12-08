@@ -95,7 +95,7 @@ export default function ShiftSchedule() {
       } catch (err) {
         console.error("Failed to load roles for shifts:", err);
         // fallback to a small default so UI remains usable
-        const mockEmployees = [ { id: 1, name: "John Doe" } ];
+        const mockEmployees = [];
         setEmployees(mockEmployees);
       }
     };
@@ -687,7 +687,8 @@ export default function ShiftSchedule() {
         <header className="top-bar">
           <div className="logo-container"><img src={logo} alt="Logo" className="logo" /></div>
           <input type="text" placeholder="Search employees..." value={searchTerm} onChange={e => setSearchTerm(e.target.value)} />
-          <div className="top-icons"><span className="user">John Doe Owner</span></div>
+          <div className="top-icons">
+          </div>
         </header>
 
         <div className="shift-controls">

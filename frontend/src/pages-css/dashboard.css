@@ -80,6 +80,21 @@
   cursor: pointer;
 }
 
+/* User info block in top bar */
+.top-icons .user-info {
+  display: flex;
+  flex-direction: column;
+  text-align: right;
+}
+.top-icons .user-name {
+  font-weight: 700;
+  font-size: 0.95rem;
+}
+.top-icons .user-role {
+  font-size: 0.8rem;
+  color: #666;
+}
+
 /* ====================== SALES SUMMARY ====================== */
 
 .sales-summary h3 {

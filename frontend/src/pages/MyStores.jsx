@@ -66,6 +66,16 @@ function MyStores() {
     const store = stores.find(s => s._id === storeId);
     if (store) {
       try { localStorage.setItem('currentStore', JSON.stringify({ _id: store._id, name: store.name })); } catch (e) { /* ignore */ }
+      // Persist the user's role for this store so pages can show correct role
+      try {
+        const email = localStorage.getItem('userEmail') || '';
+        const member = (store.members || []).find(m => m.email === email);
+        const role = member?.role || (store.ownerEmail === email ? 'Owner' : 'Staff');
+        localStorage.setItem('currentUserRole', role);
+        // Use saved userName if available
+        const savedName = localStorage.getItem('userName');
+        if (savedName) localStorage.setItem('currentUserName', savedName);
+      } catch (e) { /* ignore */ }
     }
     navigate(`/app/dashboard/${storeId}`);
   };

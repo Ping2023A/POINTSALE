@@ -47,7 +47,7 @@ const SettingsPage = () => {
           <div className="logo-container">
             <img src={logo} alt="Sales Point Logo" className="logo" />
           </div>
-          <div className="user-profile">John Doe Owner</div>
+          
         </header>
 
         <section className="settings-section">
