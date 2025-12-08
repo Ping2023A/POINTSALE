@@ -16,6 +16,7 @@ import JoinStore from "./pages/JoinStore";
 import MyStores from "./pages/MyStores";
 
 import Sidebar from "./Layout/Sidebar";
+import TrackPageViews from './TrackPageViews';
 
 import "./App.css";
 
@@ -24,6 +25,7 @@ function App() {
 
   return (
     <Router>
+      <TrackPageViews />
       <Routes>
         {/* Landing page (no sidebar) */}
         <Route path="/" element={<LandingPage />} />

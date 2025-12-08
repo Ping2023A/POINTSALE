@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { /* Link, useLocation */ } from 'react-router-dom';
 import '../pages-css/inventory.css';
 import logo from '../assets/salespoint-logo.png';
+import API from '../api';
 
 const Inventory = () => {
   
@@ -29,29 +30,35 @@ const Inventory = () => {
   const [restockItem, setRestockItem] = useState(null);
   const [deletingItem, setDeletingItem] = useState(null);
 
+  // Determine current store (prefer full object, fallback to id)
+  let currentStore = null;
+  try {
+    const raw = localStorage.getItem('currentStore');
+    if (raw) currentStore = JSON.parse(raw);
+    else {
+      const id = localStorage.getItem('currentStoreId');
+      if (id) currentStore = { _id: id };
+    }
+  } catch (e) {
+    const id = localStorage.getItem('currentStoreId');
+    if (id) currentStore = { _id: id };
+  }
+  const storeId = currentStore?._id || null;
+
   // ----------------------------------------
   // Fetch inventory from backend
   // ----------------------------------------
   useEffect(() => {
-    const headers = {};
-    try {
-      const raw = localStorage.getItem('currentStore');
-      if (raw) {
-        const store = JSON.parse(raw);
-        if (store && store._id) headers['x-store-id'] = store._id;
+    (async () => {
+      try {
+        const { data } = await API.get('/inventory');
+        setItems(Array.isArray(data) ? data : []);
+      } catch (err) {
+        console.error('Failed to load inventory:', err);
+      } finally {
+        setLoading(false);
       }
-    } catch (e) { }
-
-    fetch(`/api/inventory`, { headers })
-      .then(res => res.json())
-      .then(data => {
-        setItems(data);
-        setLoading(false);
-      })
-      .catch(err => {
-        console.error("Fetch error:", err);
-        setLoading(false);
-      });
+    })();
   }, []);
 
   // Compute filteredItems from search, category and stock filters (Filtering -> Sorting -> Render)
@@ -126,6 +133,13 @@ const Inventory = () => {
   // ----------------------------------------
   const handleAddItem = async (e) => {
     e.preventDefault();
+
+    // Ensure a store is selected client-side before attempting create
+    if (!storeId) {
+      alert('Cannot add item: no store selected. Open a store from My Stores first.');
+      return;
+    }
+
     // client-side validation: stock and price must be > 0
     const errors = {};
     if (!newItem.name || String(newItem.name).trim() === '') errors.name = 'Name is required';
@@ -139,27 +153,14 @@ const Inventory = () => {
     if (Object.keys(errors).length > 0) return;
 
     try {
-      const headers = { "Content-Type": "application/json" };
-      try {
-        const raw = localStorage.getItem('currentStore');
-        if (raw) {
-          const store = JSON.parse(raw);
-          if (store && store._id) headers['x-store-id'] = store._id;
-        }
-      } catch (e) {}
-
-      const res = await fetch(`/api/inventory`, {
-        method: "POST",
-        headers,
-        body: JSON.stringify(newItem),
-      });
-      const created = await res.json();
+      const { data: created } = await API.post('/inventory', newItem);
       setItems(prev => [...prev, created]);
       setNewItem({ name: '', category: 'Hot Drinks', stock: 0, price: 0 });
       setShowAddModal(false);
       setAddErrors({});
     } catch (err) {
       console.error("Add error:", err);
+      alert('Failed to add item. See console for details.');
     }
   };
 
@@ -168,21 +169,7 @@ const Inventory = () => {
   // ----------------------------------------
   const handleUpdateItem = async (updatedItem) => {
     try {
-      const headers = { "Content-Type": "application/json" };
-      try {
-        const raw = localStorage.getItem('currentStore');
-        if (raw) {
-          const store = JSON.parse(raw);
-          if (store && store._id) headers['x-store-id'] = store._id;
-        }
-      } catch (e) {}
-
-      const res = await fetch(`/api/inventory/${updatedItem._id}`, {
-        method: "PUT",
-        headers,
-        body: JSON.stringify(updatedItem),
-      });
-      const updated = await res.json();
+      const { data: updated } = await API.put(`/inventory/${updatedItem._id}`, updatedItem);
       const idKey = updated._id || updated.id;
       setItems(prev => prev.map(it => ((it._id === idKey) || (it.id === idKey)) ? updated : it));
       setEditingItem(null);
@@ -198,21 +185,7 @@ const Inventory = () => {
     const item = items.find(i => (i._id === id) || (i.id === id));
     if (!item) return;
     try {
-      const headers = { "Content-Type": "application/json" };
-      try {
-        const raw = localStorage.getItem('currentStore');
-        if (raw) {
-          const store = JSON.parse(raw);
-          if (store && store._id) headers['x-store-id'] = store._id;
-        }
-      } catch (e) {}
-
-      const res = await fetch(`/api/inventory/${id}`, {
-        method: "PUT",
-        headers,
-        body: JSON.stringify({ ...item, stock: item.stock + added }),
-      });
-      const updated = await res.json();
+      const { data: updated } = await API.put(`/inventory/${id}`, { ...item, stock: item.stock + added });
       setItems(prev => prev.map(it => ((it._id === id) || (it.id === id)) ? updated : it));
       setRestockItem(null);
     } catch (err) {
@@ -226,15 +199,7 @@ const Inventory = () => {
   const confirmDelete = async (id) => {
     if (!window.confirm("Delete this item?")) return;
     try {
-      const headers = {};
-      try {
-        const raw = localStorage.getItem('currentStore');
-        if (raw) {
-          const store = JSON.parse(raw);
-          if (store && store._id) headers['x-store-id'] = store._id;
-        }
-      } catch (e) {}
-      await fetch(`/api/inventory/${id}`, { method: "DELETE", headers });
+      await API.delete(`/inventory/${id}`);
       setItems(prev => prev.filter(it => !((it._id === id) || (it.id === id))));
       setDeletingItem(null);
     } catch (err) {
@@ -343,8 +308,13 @@ const Inventory = () => {
 
         <section className="inventory-header">
           <h1>Inventory Management</h1>
-          <button className="add-item-button" onClick={() => setShowAddModal(true)}>Add New Item</button>
+          <button className="add-item-button" onClick={() => setShowAddModal(true)} disabled={!storeId}>Add New Item</button>
         </section>
+        {!storeId && (
+          <div style={{ padding: 16, background: '#fff3cd', border: '1px solid #ffeeba', margin: '12px 0' }}>
+            <strong>No store selected</strong> — open a store from <a href="/mystores">My Stores</a> or create/join a store first.
+          </div>
+        )}
         <div className="table-controls">
           <div className="controls-left">
             <label className="control-label">Category:</label>

@@ -2,6 +2,7 @@ import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import "../pages-css/mystores.css";
 import logo from "../assets/salespoint-logo.png";
+import API from "../api";
 
 function MyStores() {
   const [stores, setStores] = useState([]);
@@ -11,9 +12,7 @@ function MyStores() {
   useEffect(() => {
     const fetchStores = async () => {
       try {
-        const res = await fetch(`http://localhost:5000/api/stores/mystores?email=${email}`);
-        if (!res.ok) throw new Error("Failed to fetch stores");
-        const data = await res.json();
+        const { data } = await API.get('/stores/mystores', { params: { email } });
 
         // ✅ Restrict access: only staff or owner can continue
         if (!data || data.length === 0) {
@@ -39,15 +38,8 @@ function MyStores() {
     if (!window.confirm("Are you sure you want to leave this store?")) return;
 
     try {
-      const res = await fetch(`http://localhost:5000/api/stores/${storeId}/leave`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email }),
-      });
-
-      const result = await res.json();
-      if (!res.ok) throw new Error(result.error || "Failed to leave the store");
-
+      const { data: result } = await API.post(`/stores/${storeId}/leave`, { email });
+      if (!result) throw new Error('Failed to leave the store');
       setStores((prevStores) => prevStores.filter((s) => s._id !== storeId));
     } catch (err) {
       console.error("Error leaving store:", err);
@@ -59,15 +51,8 @@ function MyStores() {
     if (!window.confirm("⚠️ Are you sure you want to delete this store? This action cannot be undone.")) return;
 
     try {
-      const res = await fetch(`http://localhost:5000/api/stores/${storeId}`, {
-        method: "DELETE",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email }), // send email for owner verification
-      });
-
-      const result = await res.json();
-      if (!res.ok) throw new Error(result.error || "Failed to delete the store");
-
+      const { data: result } = await API.delete(`/stores/${storeId}`, { data: { email } });
+      if (!result) throw new Error('Failed to delete the store');
       setStores((prevStores) => prevStores.filter((s) => s._id !== storeId));
     } catch (err) {
       console.error("Error deleting store:", err);
@@ -76,7 +61,12 @@ function MyStores() {
   };
 
   const handleDashboard = (storeId) => {
+    // Persist both id and small store object for consistency
     localStorage.setItem("currentStoreId", storeId);
+    const store = stores.find(s => s._id === storeId);
+    if (store) {
+      try { localStorage.setItem('currentStore', JSON.stringify({ _id: store._id, name: store.name })); } catch (e) { /* ignore */ }
+    }
     navigate(`/app/dashboard/${storeId}`);
   };
 

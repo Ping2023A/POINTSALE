@@ -20,6 +20,9 @@ const storeSchema = new mongoose.Schema(
         joinedAt: { type: Date, default: Date.now }
       }
     ]
+    ,
+    // Code used to invite users to this store (can be used on Join by code)
+    joinCode: { type: String, index: true }
   },
   { timestamps: true } // ✅ adds createdAt and updatedAt automatically
 );

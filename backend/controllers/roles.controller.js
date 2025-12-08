@@ -3,6 +3,8 @@ import Role from "../models/Role.js";
 import Shift from "../models/Shift.js";
 import AuditLog from "../models/AuditLog.js";
 import { getStoreFilter } from "../middleware/store.middleware.js";
+import Store from "../models/Store.js";
+import { sendInvitationEmail } from "../utils/mail.js";
 
 const EMAIL_REGEX = /^\S+@\S+\.\S+$/;
 const PHONE_REGEX = /^[0-9]{10,13}$/;
@@ -127,8 +129,31 @@ export const createRole = async (req, res) => {
     }
 
     res.status(201).json(role);//stop
+    // After creating the role, try to send an invitation email with the store join code
+    try {
+      if (req.storeId) {
+        const store = await Store.findById(req.storeId).lean();
+        if (store && store.joinCode) {
+          // Send invite asynchronously (don't block response)
+          sendInvitationEmail({
+            to: role.email,
+            storeName: store.name,
+            joinCode: store.joinCode,
+            inviterName: req.user?.name || req.body?.userEmail || 'Store Owner'
+          }).then(sent => {
+            if (!sent) console.warn(`Invitation email not sent to ${role.email}`);
+          }).catch(e => console.error('Invite email error:', e));
+        }
+      }
+    } catch (e) {
+      console.error('Failed to queue invitation email:', e);
+    }
   } catch (err) {
     console.error(err);
+    // Handle duplicate key error (unique email) gracefully
+    if (err && (err.code === 11000 || (err.name === 'MongoServerError' && err.code === 11000))) {
+      return res.status(400).json({ message: 'Email already exists' });
+    }
     res.status(500).json({ message: "Failed to create role" });
   }
 };

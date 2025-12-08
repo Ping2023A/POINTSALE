@@ -209,3 +209,21 @@
   color: #666;
   margin-bottom: 10px;
 }
+
+/* Resend invite button - table action style (small, consistent with other action buttons) */
+.resend-btn {
+  margin-left: 8px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  border: none;
+  background: #4a90e2;
+  color: #fff;
+  font-size: 13px;
+  cursor: pointer;
+  transition: 0.16s ease;
+}
+
+.resend-btn:hover {
+  background: #3b7ac2;
+  transform: translateY(-1px);
+}

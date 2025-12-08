@@ -24,7 +24,7 @@ export default function OrderPage() {
   const [newItemCategory, setNewItemCategory] = useState("");
   const [newItemVariants, setNewItemVariants] = useState("");
   // Toasts for modern alerts
-  const [toasts, setToasts] = useState([]);
+  const [, setToasts] = useState([]);
   const showToast = (type, message, timeout = 5000) => {
     const id = Date.now() + Math.random();
     setToasts(t => [...t, { id, type, message }]);
@@ -219,14 +219,35 @@ export default function OrderPage() {
         return it;
       }));
 
+      // Snapshot cart and totals for analytics and immediate UI updates
+      const cartSnapshot = cart.map(ci => ({ ...ci }));
+      const orderTotalForGA = finalTotal;
+      const qty = cartSnapshot.reduce((s, i) => s + i.qty, 0);
+      const itemName = cartSnapshot.length === 1 ? cartSnapshot[0].name : `${cartSnapshot.length} items`;
+      const createdAt = new Date().toISOString();
+
       clearCart();
       showToast('success', `Order placed (${orderId})`);
+
+      // Send purchase event to Google Analytics (if configured)
+      try {
+        const gaId = process.env.REACT_APP_GA_MEASUREMENT_ID;
+        if (window.gtag && gaId) {
+          window.gtag('event', 'purchase', {
+            value: orderTotalForGA,
+            currency: 'PHP',
+            transaction_id: orderId,
+            items: cartSnapshot.map(ci => ({ item_id: ci.id, item_name: ci.name, price: ci.price, quantity: ci.qty })),
+            send_to: gaId
+          });
+        }
+      } catch (e) {
+        // non-fatal
+      }
+
       // Dispatch a window event so dashboard (and other listeners) can update immediately
       try {
-        const qty = cart.reduce((s, i) => s + i.qty, 0);
-        const itemName = cart.length === 1 ? cart[0].name : `${cart.length} items`;
-        const createdAt = new Date().toISOString();
-        const evt = new CustomEvent('order:created', { detail: { _id: orderId, itemName, quantity: qty, totalAmount: finalTotal, paymentMethod, createdAt, customerId: null } });
+        const evt = new CustomEvent('order:created', { detail: { _id: orderId, itemName, quantity: qty, totalAmount: orderTotalForGA, paymentMethod, createdAt, customerId: null } });
         window.dispatchEvent(evt);
       } catch (e) {
         // non-fatal

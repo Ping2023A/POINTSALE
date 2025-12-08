@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import API from "../api";
 import "../pages-css/createstore.css";
 import logo from "../assets/salespoint-logo.png";
 import { useNavigate } from "react-router-dom";
@@ -43,20 +44,19 @@ function CreateStore() {
       };
       delete payload.email;
 
-      const res = await fetch("http://localhost:5000/api/stores", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
+      const { data: created } = await API.post('/stores', payload);
 
-      const created = await res.json();
-
-      if (res.ok) {
-        alert(`Store "${created.name}" created successfully!\nStore ID: ${created._id}`);
+      if (created) {
+        // show join code so owner can copy it immediately
+        alert(`Store "${created.name}" created successfully!\nStore ID: ${created._id}\nJoin Code: ${created.joinCode || '(none)'}\n\nGive this code to staff so they can join the store via Join Store.`);
 
         // Save user email and store ID for later use
         localStorage.setItem("userEmail", storeData.email);
+        // Persist both an id and a small store object for API and UI
         localStorage.setItem("currentStoreId", created._id);
+        try {
+          localStorage.setItem("currentStore", JSON.stringify({ _id: created._id, name: created.name }));
+        } catch (e) { /* ignore */ }
 
         // Redirect to store-specific dashboard WITH sidebar
         navigate(`/app/dashboard/${created._id}`);
